@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>Service Monitor</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#141f31;--muted:#93a4ba;--line:#26364c;--accent:#74b7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101b2d);color:#eef4fb;font:15px system-ui,-apple-system,sans-serif}
+main{max-width:980px;margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:26px;margin:0}.sub{color:var(--muted);margin:8px 0 22px}.pill{border:1px solid var(--line);padding:8px 12px;border-radius:99px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.card,.item{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.num{font-size:28px;font-weight:700;margin-top:5px}.muted{color:var(--muted);font-size:13px}
+.list{display:grid;gap:10px}.item{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.name{font-weight:650}.details{color:var(--muted);font-size:13px;margin-top:5px;overflow-wrap:anywhere}
+.status{font-size:12px;font-weight:700;border-radius:99px;padding:6px 10px;background:#334155;color:#e2e8f0}
+.UP{background:#123d32;color:#8ef0c5}.UNREACHABLE,.HTTP_ERROR,.INVALID_URL{background:#48232b;color:#ffb2bd}
+footer{margin-top:22px;color:var(--muted);font-size:12px;line-height:1.7}
+@media(max-width:560px){main{padding:22px 14px}.stats{gap:8px}.card{padding:12px}.num{font-size:23px}}
+</style></head>
+<body><main>
+<div class="top"><div><h1>Service Monitor</h1><div class="sub">公开网站可用性 · 自动状态记录</div></div><div class="pill" id="updated">正在读取数据…</div></div>
+<div class="stats">
+<div class="card"><div class="muted">监测目标</div><div class="num" id="total">—</div></div>
+<div class="card"><div class="muted">正常运行</div><div class="num" id="up">—</div></div>
+<div class="card"><div class="muted">需要关注</div><div class="num" id="down">—</div></div>
+</div>
+<h2 style="font-size:18px;margin:24px 0 12px">监测列表</h2><div class="list" id="list"></div>
+<footer>仅检测你在 targets.json 中明确配置的普通 HTTP(S) 网站。状态不代表服务质量保证。请只监测你拥有或获准监测的网站。<br>页面数据来自 data/status.json。</footer>
+</main>
+<script>
+async function load(){
+ let data;
+ try{const r=await fetch('./data/status.json?ts='+Date.now());if(!r.ok)throw Error('HTTP '+r.status);data=await r.json();}
+ catch(e){document.getElementById('updated').textContent='数据暂不可用';return;}
+ const rows=data.results||[], up=rows.filter(x=>x.status==='UP').length;
+ document.getElementById('total').textContent=rows.length;
+ document.getElementById('up').textContent=up;
+ document.getElementById('down').textContent=rows.length-up;
+ document.getElementById('updated').textContent=data.generated_at?'更新于 '+new Date(data.generated_at).toLocaleString():'等待首次检测';
+ const list=document.getElementById('list');list.replaceChildren();
+ rows.forEach(x=>{
+  const item=document.createElement('div');item.className='item';
+  const left=document.createElement('div');
+  const name=document.createElement('div');name.className='name';name.textContent=x.name;
+  const details=document.createElement('div');details.className='details';
+  details.textContent=(x.url||'')+' · '+(x.http_status??'无 HTTP 状态')+' · '+(x.response_ms==null?'—':x.response_ms+' ms');
+  left.append(name,details);
+  const badge=document.createElement('span');badge.className='status '+x.status;badge.textContent=x.status;
+  item.append(left,badge);list.append(item);
+ });
+}
+load();setInterval(load,60000);
+</script></body></html>
